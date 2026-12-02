@@ -15,7 +15,7 @@ import {
 } from '@stream-io/video-react-sdk';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
-import { Users, LayoutList, Share2, MessageSquare, MicOff } from 'lucide-react';
+import { Users, LayoutList, Share2, MessageSquare, MicOff, Mic } from 'lucide-react';
 
 import {
   DropdownMenu,
@@ -29,6 +29,7 @@ import EndCallButton from './EndCallButton';
 import ShareMeetingModal from './ShareMeetingModal';
 import MeetingChat from './MeetingChat';
 import { useMeetingChat } from '@/hooks/useMeetingChat';
+import { useToast } from './ui/use-toast';
 import { cn } from '@/lib/utils';
 
 type CallLayoutType = 'grid' | 'speaker-left' | 'speaker-right';
@@ -53,11 +54,13 @@ const MeetingRoom = () => {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   const { user } = useUser();
+  const { toast } = useToast();
   const call = useCall();
   const { useCallCallingState, useMicrophoneState } = useCallStateHooks();
 
   const callingState = useCallCallingState();
-  const { isMute: isMicMuted } = useMicrophoneState();
+  const { isMute: isMicMuted, hasBrowserPermission: hasMicPermission } =
+    useMicrophoneState();
 
   // In-call live ephemeral chat
   const { messages, unreadCount, sendMessage } = useMeetingChat(call, showChat);
@@ -78,6 +81,26 @@ const MeetingRoom = () => {
       );
     }
   }, [call, isMeetingOwner, isMicMuted]);
+
+  const requestMicPermission = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      await call?.microphone.enable();
+      toast({
+        title: 'Microphone Enabled',
+        description: 'Audio access has been granted.',
+      });
+    } catch (err) {
+      console.error('Microphone permission denied:', err);
+      toast({
+        title: 'Microphone Access Blocked',
+        description:
+          'Tap the Tune / Lock icon in your browser address bar → Permissions → Allow Microphone, then try again.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   // Memoize layout component to prevent any video blinking; on mobile default to Speaker (large top tile + bottom strip like Google Meet)
   const layoutComponent = useMemo(() => {
@@ -167,6 +190,17 @@ const MeetingRoom = () => {
           </div>
         )}
       </div>
+
+      {/* Prompt host to allow browser audio access when permission is missing */}
+      {isMeetingOwner && !hasMicPermission && (
+        <button
+          onClick={requestMicPermission}
+          className="fixed bottom-28 sm:bottom-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-400/50 bg-amber-500/20 px-4 py-1.5 text-xs font-semibold text-amber-200 shadow-lg backdrop-blur-md transition hover:bg-amber-500/30"
+        >
+          <Mic size={14} />
+          Allow Audio Access
+        </button>
+      )}
 
       {/* Sleek Floating Bottom Control Bar: Admin gets full controls; non-admin gets camera-only controls */}
       <div className="fixed bottom-3 left-1/2 z-40 flex w-[95vw] sm:w-auto max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 sm:gap-3 rounded-2xl border border-dark-3/80 bg-[#121A24]/90 px-2 sm:px-4 py-2 shadow-2xl backdrop-blur-md">

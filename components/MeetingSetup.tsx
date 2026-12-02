@@ -10,6 +10,7 @@ import {
 
 import Alert from './Alert';
 import { Button } from './ui/button';
+import { useToast } from './ui/use-toast';
 
 const MeetingSetup = ({
   setIsSetupComplete,
@@ -17,9 +18,12 @@ const MeetingSetup = ({
   setIsSetupComplete: (value: boolean) => void;
 }) => {
   // https://getstream.io/video/docs/react/guides/call-and-participant-state/#call-state
-  const { useCallEndedAt, useCallStartsAt } = useCallStateHooks();
+  const { useCallEndedAt, useCallStartsAt, useMicrophoneState } =
+    useCallStateHooks();
   const callStartsAt = useCallStartsAt();
   const callEndedAt = useCallEndedAt();
+  const { hasBrowserPermission: hasMicPermission } = useMicrophoneState();
+  const { toast } = useToast();
   const callTimeNotArrived =
     callStartsAt && new Date(callStartsAt) > new Date();
   const callHasEnded = !!callEndedAt;
@@ -95,10 +99,40 @@ const MeetingSetup = ({
         <DeviceSettings />
       </div>
 
-      {!isAdmin && (
+      {!isAdmin ? (
         <p className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
           Microphone is disabled by host (Camera-only mode)
         </p>
+      ) : (
+        !hasMicPermission && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={async () => {
+              try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                  audio: true,
+                });
+                stream.getTracks().forEach((track) => track.stop());
+                await call.microphone.enable();
+                toast({
+                  title: 'Microphone Enabled',
+                  description: 'Audio access granted.',
+                });
+              } catch {
+                toast({
+                  title: 'Microphone Access Blocked',
+                  description:
+                    'Tap the Tune / Lock icon in your browser address bar → Permissions → Allow Microphone.',
+                  variant: 'destructive',
+                });
+              }
+            }}
+            className="border-amber-400/50 bg-amber-500/15 text-xs text-amber-200 hover:bg-amber-500/25"
+          >
+            Allow Audio Access
+          </Button>
+        )
       )}
 
       {/* Join button */}
