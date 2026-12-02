@@ -1,5 +1,5 @@
 'use client';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CallControls,
   CallParticipantsList,
@@ -35,7 +35,18 @@ const MeetingRoom = () => {
   const isPersonalRoom = !!searchParams.get('personal');
   const router = useRouter();
   const [layout, setLayout] = useState<CallLayoutType>('speaker-left');
+  const [hasManualLayout, setHasManualLayout] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
   const [showChat, setShowChat] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
@@ -55,17 +66,27 @@ const MeetingRoom = () => {
       user.id === call.state.createdBy.id
   );
 
-  // Memoize layout component to prevent any video blinking
+  // Memoize layout component to prevent any video blinking; use stacked grid on mobile by default
+  const effectiveLayout = isMobile && !hasManualLayout ? 'grid' : layout;
+
   const layoutComponent = useMemo(() => {
-    switch (layout) {
+    switch (effectiveLayout) {
       case 'grid':
         return <PaginatedGridLayout />;
       case 'speaker-right':
-        return <SpeakerLayout participantsBarPosition="left" />;
+        return (
+          <SpeakerLayout
+            participantsBarPosition={isMobile ? 'bottom' : 'left'}
+          />
+        );
       default:
-        return <SpeakerLayout participantsBarPosition="right" />;
+        return (
+          <SpeakerLayout
+            participantsBarPosition={isMobile ? 'bottom' : 'right'}
+          />
+        );
     }
-  }, [layout]);
+  }, [effectiveLayout, isMobile]);
 
   if (callingState !== CallingState.JOINED) return <Loader />;
 
@@ -97,7 +118,7 @@ const MeetingRoom = () => {
       )}
 
       {/* Main Video View Area */}
-      <div className="relative flex size-full items-center justify-center pb-20 sm:pb-24 pt-2">
+      <div className="relative flex size-full items-center justify-center pb-32 sm:pb-24 pt-2">
         <div className="flex size-full max-w-[1000px] items-center justify-center px-2">
           {layoutComponent}
         </div>
@@ -136,8 +157,8 @@ const MeetingRoom = () => {
         )}
       </div>
 
-      {/* Sleek Floating Bottom Control Bar: Responsive and glassmorphic for both mobile & desktop */}
-      <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center justify-center gap-1.5 sm:gap-3 rounded-2xl border border-dark-3/80 bg-[#121A24]/90 px-2 sm:px-4 py-2 shadow-2xl backdrop-blur-md max-w-[96vw]">
+      {/* Sleek Floating Bottom Control Bar: Wraps cleanly on mobile so all icons (Chat, Share, End) stay accessible */}
+      <div className="fixed bottom-3 left-1/2 z-40 flex w-[95vw] sm:w-auto max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 sm:gap-3 rounded-2xl border border-dark-3/80 bg-[#121A24]/90 px-2 sm:px-4 py-2 shadow-2xl backdrop-blur-md">
         <CallControls onLeave={() => router.push(`/`)} />
 
         {/* Layout Switcher */}
@@ -151,7 +172,10 @@ const MeetingRoom = () => {
             {['Grid', 'Speaker-Left', 'Speaker-Right'].map((item, index) => (
               <div key={index}>
                 <DropdownMenuItem
-                  onClick={() => setLayout(item.toLowerCase() as CallLayoutType)}
+                  onClick={() => {
+                    setHasManualLayout(true);
+                    setLayout(item.toLowerCase() as CallLayoutType);
+                  }}
                 >
                   {item}
                 </DropdownMenuItem>
