@@ -35,7 +35,6 @@ const MeetingRoom = () => {
   const isPersonalRoom = !!searchParams.get('personal');
   const router = useRouter();
   const [layout, setLayout] = useState<CallLayoutType>('speaker-left');
-  const [hasManualLayout, setHasManualLayout] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
 
@@ -66,11 +65,9 @@ const MeetingRoom = () => {
       user.id === call.state.createdBy.id
   );
 
-  // Memoize layout component to prevent any video blinking; use stacked grid on mobile by default
-  const effectiveLayout = isMobile && !hasManualLayout ? 'grid' : layout;
-
+  // Memoize layout component to prevent any video blinking; on mobile default to Speaker (large top tile + bottom strip like Google Meet)
   const layoutComponent = useMemo(() => {
-    switch (effectiveLayout) {
+    switch (layout) {
       case 'grid':
         return <PaginatedGridLayout />;
       case 'speaker-right':
@@ -86,7 +83,7 @@ const MeetingRoom = () => {
           />
         );
     }
-  }, [effectiveLayout, isMobile]);
+  }, [layout, isMobile]);
 
   if (callingState !== CallingState.JOINED) return <Loader />;
 
@@ -119,7 +116,7 @@ const MeetingRoom = () => {
 
       {/* Main Video View Area */}
       <div className="relative flex size-full items-center justify-center pb-32 sm:pb-24 pt-2">
-        <div className="flex size-full max-w-[1000px] items-center justify-center px-2">
+        <div className="flex size-full max-w-[1440px] items-center justify-center px-2 sm:px-4">
           {layoutComponent}
         </div>
 
@@ -172,10 +169,7 @@ const MeetingRoom = () => {
             {['Grid', 'Speaker-Left', 'Speaker-Right'].map((item, index) => (
               <div key={index}>
                 <DropdownMenuItem
-                  onClick={() => {
-                    setHasManualLayout(true);
-                    setLayout(item.toLowerCase() as CallLayoutType);
-                  }}
+                  onClick={() => setLayout(item.toLowerCase() as CallLayoutType)}
                 >
                   {item}
                 </DropdownMenuItem>

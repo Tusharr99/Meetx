@@ -15,11 +15,39 @@
 }
 
 .str-video__speaker-layout__wrapper {
-  max-height: 700px;
+  max-height: calc(100dvh - 110px);
+  height: 100%;
+  width: 100%;
+}
+
+.str-video__paginated-grid-layout__wrapper {
+  height: 100%;
+  width: 100%;
+}
+
+.str-video__paginated-grid-layout .str-video__paginated-grid-layout__group {
+  max-width: 100% !important;
+  height: 100% !important;
+  align-content: center !important;
+  gap: 12px !important;
+  padding-inline: 0.75rem !important;
+}
+
+.str-video__participant-view {
+  border-radius: 14px !important;
+  overflow: hidden !important;
 }
 
 .str-video__participant-details {
   color: white;
+  max-width: 100%;
+}
+
+.str-video__participant-details__name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .str-video__menu-container {
@@ -42,7 +70,7 @@
   height: 40px;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .str-video__call-controls {
     flex-wrap: wrap !important;
     justify-content: center !important;
@@ -53,6 +81,41 @@
   .str-video__paginated-grid-layout__wrapper {
     max-height: 100% !important;
     height: 100% !important;
+  }
+
+  .str-video__speaker-layout {
+    gap: 10px !important;
+  }
+
+  .str-video__speaker-layout__spotlight {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+  }
+
+  .str-video__speaker-layout__spotlight .str-video__participant-view {
+    aspect-ratio: auto !important;
+    height: 100% !important;
+    width: 100% !important;
+  }
+
+  .str-video__speaker-layout__participants-bar-wrapper {
+    max-height: 112px !important;
+  }
+
+  .str-video__paginated-grid-layout__group {
+    padding-inline: 0.25rem !important;
+    gap: 8px !important;
+  }
+
+  .str-video__paginated-grid-layout__group.str-video__paginated-grid-layout--two-four .str-video__participant-view {
+    flex: 0 1 100% !important;
+    height: 45% !important;
+    aspect-ratio: auto !important;
+  }
+
+  .str-video__participant-details__name {
+    max-width: 120px;
   }
 }
 
