@@ -99,8 +99,18 @@
     width: 100% !important;
   }
 
+  .str-video__speaker-layout--variant-bottom .str-video__participant-view {
+    max-width: 100% !important;
+  }
+
   .str-video__speaker-layout__participants-bar-wrapper {
     max-height: 112px !important;
+  }
+
+  .str-video__speaker-layout__participants-bar-wrapper .str-video__speaker-layout__participants-bar .str-video__speaker-layout__participant-tile {
+    width: 112px !important;
+    min-width: 104px !important;
+    max-width: 120px !important;
   }
 
   .str-video__paginated-grid-layout__group {

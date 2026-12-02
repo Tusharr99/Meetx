@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useUser } from '@clerk/nextjs';
 import {
   DeviceSettings,
   VideoPreview,
@@ -24,6 +25,7 @@ const MeetingSetup = ({
   const callHasEnded = !!callEndedAt;
 
   const call = useCall();
+  const { user } = useUser();
 
   if (!call) {
     throw new Error(
@@ -31,18 +33,29 @@ const MeetingSetup = ({
     );
   }
 
+  const isAdmin = Boolean(
+    user?.id &&
+      (call.state?.createdBy?.id === user.id ||
+        (call.state?.custom as any)?.adminId === user.id)
+  );
+
   // https://getstream.io/video/docs/react/ui-cookbook/replacing-call-controls/
   const [isMicCamToggled, setIsMicCamToggled] = useState(false);
 
   useEffect(() => {
     if (isMicCamToggled) {
       call.camera.disable();
-      call.microphone.disable();
     } else {
       call.camera.enable();
+    }
+
+    // Mic access is blocked for non-admin users; only admin can use microphone
+    if (!isAdmin || isMicCamToggled) {
+      call.microphone.disable();
+    } else {
       call.microphone.enable();
     }
-  }, [isMicCamToggled, call.camera, call.microphone]);
+  }, [isMicCamToggled, isAdmin, call.camera, call.microphone]);
 
   if (callTimeNotArrived)
     return (
@@ -77,10 +90,16 @@ const MeetingSetup = ({
             onChange={(e) => setIsMicCamToggled(e.target.checked)}
             className="size-4 accent-blue-1 rounded"
           />
-          Join with mic and camera off
+          {isAdmin ? 'Join with mic and camera off' : 'Join with camera off'}
         </label>
         <DeviceSettings />
       </div>
+
+      {!isAdmin && (
+        <p className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
+          Microphone is disabled by host (Camera-only mode)
+        </p>
+      )}
 
       {/* Join button */}
       <Button

@@ -5,14 +5,17 @@ import {
   CallParticipantsList,
   CallStatsButton,
   CallingState,
+  CancelCallButton,
   PaginatedGridLayout,
+  ReactionsButton,
   SpeakerLayout,
+  ToggleVideoPublishingButton,
   useCall,
   useCallStateHooks,
 } from '@stream-io/video-react-sdk';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
-import { Users, LayoutList, Share2, MessageSquare } from 'lucide-react';
+import { Users, LayoutList, Share2, MessageSquare, MicOff } from 'lucide-react';
 
 import {
   DropdownMenu,
@@ -51,9 +54,10 @@ const MeetingRoom = () => {
 
   const { user } = useUser();
   const call = useCall();
-  const { useCallCallingState } = useCallStateHooks();
+  const { useCallCallingState, useMicrophoneState } = useCallStateHooks();
 
   const callingState = useCallCallingState();
+  const { isMute: isMicMuted } = useMicrophoneState();
 
   // In-call live ephemeral chat
   const { messages, unreadCount, sendMessage } = useMeetingChat(call, showChat);
@@ -62,8 +66,18 @@ const MeetingRoom = () => {
   const isMeetingOwner = Boolean(
     user?.id &&
       call?.state?.createdBy &&
-      user.id === call.state.createdBy.id
+      (user.id === call.state.createdBy.id ||
+        (call.state?.custom as any)?.adminId === user.id)
   );
+
+  // Enforce mic block for non-admin users (camera-only access)
+  useEffect(() => {
+    if (call && !isMeetingOwner && !isMicMuted) {
+      call.microphone.disable().catch((err) =>
+        console.error('Failed to enforce mic disable:', err)
+      );
+    }
+  }, [call, isMeetingOwner, isMicMuted]);
 
   // Memoize layout component to prevent any video blinking; on mobile default to Speaker (large top tile + bottom strip like Google Meet)
   const layoutComponent = useMemo(() => {
@@ -154,9 +168,23 @@ const MeetingRoom = () => {
         )}
       </div>
 
-      {/* Sleek Floating Bottom Control Bar: Wraps cleanly on mobile so all icons (Chat, Share, End) stay accessible */}
+      {/* Sleek Floating Bottom Control Bar: Admin gets full controls; non-admin gets camera-only controls */}
       <div className="fixed bottom-3 left-1/2 z-40 flex w-[95vw] sm:w-auto max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 sm:gap-3 rounded-2xl border border-dark-3/80 bg-[#121A24]/90 px-2 sm:px-4 py-2 shadow-2xl backdrop-blur-md">
-        <CallControls onLeave={() => router.push(`/`)} />
+        {isMeetingOwner ? (
+          <CallControls onLeave={() => router.push(`/`)} />
+        ) : (
+          <div className="flex items-center gap-2">
+            <div
+              title="Microphone is disabled by host"
+              className="flex size-10 cursor-not-allowed items-center justify-center rounded-full border border-red-500/40 bg-red-500/20 text-red-400"
+            >
+              <MicOff size={18} />
+            </div>
+            <ToggleVideoPublishingButton />
+            <ReactionsButton />
+            <CancelCallButton onLeave={() => router.push(`/`)} />
+          </div>
+        )}
 
         {/* Layout Switcher */}
         <DropdownMenu>
