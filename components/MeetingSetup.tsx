@@ -38,37 +38,49 @@ const MeetingSetup = ({
   }
 
   // Separate camera and microphone toggles (all admitted users can control both)
-  const [isCamOn, setIsCamOn] = useState(true);
-  const [isMicOn, setIsMicOn] = useState(true);
+  const [isCamOn, setIsCamOn] = useState(false);
+  const [isMicOn, setIsMicOn] = useState(false);
 
+  // Auto-enable only if browser permission is already granted (avoids silent block on mobile)
   useEffect(() => {
-    if (isCamOn) {
-      call.camera.enable().catch(() => {});
-    } else {
-      call.camera.disable().catch(() => {});
-    }
-  }, [isCamOn, call.camera]);
-
-  useEffect(() => {
-    if (isMicOn) {
-      call.microphone.enable().catch(() => {});
-    } else {
-      call.microphone.disable().catch(() => {});
-    }
-  }, [isMicOn, call.microphone]);
+    const syncGrantedDevices = async () => {
+      try {
+        if (navigator.permissions) {
+          const [camPerm, micPerm] = await Promise.all([
+            navigator.permissions.query({ name: 'camera' as PermissionName }).catch(() => null),
+            navigator.permissions.query({ name: 'microphone' as PermissionName }).catch(() => null),
+          ]);
+          if (camPerm?.state === 'granted') {
+            await call.camera.enable().catch(() => {});
+            setIsCamOn(true);
+          }
+          if (micPerm?.state === 'granted') {
+            await call.microphone.enable().catch(() => {});
+            setIsMicOn(true);
+          }
+        }
+      } catch {
+        // Fallback: user toggles manually on click
+      }
+    };
+    syncGrantedDevices();
+  }, [call.camera, call.microphone]);
 
   const handleToggleCam = async () => {
-    if (!isCamOn) {
+    if (!isCamOn || !hasCamPermission) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         stream.getTracks().forEach((t) => t.stop());
         await call.camera.enable();
         setIsCamOn(true);
-      } catch {
+      } catch (err: any) {
+        setIsCamOn(false);
+        const isDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
         toast({
-          title: 'Camera Access Blocked',
-          description:
-            'Tap the Tune / Lock icon in your browser address bar → Permissions → Allow Camera.',
+          title: isDenied ? 'Camera Permission Blocked in Browser' : 'Camera Unavailable',
+          description: isDenied
+            ? 'Chrome saved "Block" for this site. Tap ⋮ (top-right) → ⓘ → Permissions → Allow Camera, then reload.'
+            : err?.message || 'Could not access camera device.',
           variant: 'destructive',
         });
       }
@@ -89,12 +101,14 @@ const MeetingSetup = ({
           title: 'Microphone Ready',
           description: 'Audio access granted.',
         });
-      } catch {
+      } catch (err: any) {
         setIsMicOn(false);
+        const isDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
         toast({
-          title: 'Microphone Access Blocked',
-          description:
-            'Tap the Tune / Lock icon in your browser address bar → Permissions → Allow Microphone.',
+          title: isDenied ? 'Microphone Permission Blocked in Browser' : 'Microphone Unavailable',
+          description: isDenied
+            ? 'Chrome saved "Block" for this site. Tap ⋮ (top-right) → ⓘ → Permissions → Allow Microphone, then reload.'
+            : err?.message || 'Could not access microphone device.',
           variant: 'destructive',
         });
       }
