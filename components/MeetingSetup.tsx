@@ -105,9 +105,9 @@ const MeetingSetup = ({
         setIsMicOn(false);
         const isDenied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
         toast({
-          title: isDenied ? 'Microphone Permission Blocked in Browser' : 'Microphone Unavailable',
+          title: isDenied ? 'Microphone Permission Blocked in Browser' : `Microphone Error (${err?.name || 'Unknown'})`,
           description: isDenied
-            ? 'Chrome saved "Block" for this site. Tap ⋮ (top-right) → ⓘ → Permissions → Allow Microphone, then reload.'
+            ? `Browser reported ${err?.name}. Check Chrome site permissions & Android Settings → Apps → Chrome → Permissions → Microphone.`
             : err?.message || 'Could not access microphone device.',
           variant: 'destructive',
         });

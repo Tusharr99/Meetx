@@ -12,10 +12,6 @@ const securityHeaders = [
     value: 'strict-origin-when-cross-origin',
   },
   {
-    key: 'Permissions-Policy',
-    value: 'camera=(self), microphone=(self), display-capture=(self)',
-  },
-  {
     key: 'Strict-Transport-Security',
     value: 'max-age=63072000; includeSubDomains; preload',
   },
