@@ -84,12 +84,14 @@
   }
 
   .str-video__speaker-layout {
-    gap: 10px !important;
+    position: relative !important;
+    gap: 0 !important;
   }
 
   .str-video__speaker-layout__spotlight {
-    flex: 1 1 auto !important;
+    flex: 1 1 100% !important;
     min-height: 0 !important;
+    height: 100% !important;
     width: 100% !important;
   }
 
@@ -103,14 +105,25 @@
     max-width: 100% !important;
   }
 
+  /* Float self/secondary participant as compact Picture-in-Picture in top-right corner like Google Meet */
   .str-video__speaker-layout__participants-bar-wrapper {
-    max-height: 112px !important;
+    position: absolute !important;
+    top: 10px !important;
+    right: 10px !important;
+    z-index: 20 !important;
+    max-width: 118px !important;
+    max-height: 150px !important;
+    border-radius: 12px !important;
+    background: rgba(18, 26, 36, 0.85) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
+    backdrop-filter: blur(8px);
   }
 
   .str-video__speaker-layout__participants-bar-wrapper .str-video__speaker-layout__participants-bar .str-video__speaker-layout__participant-tile {
     width: 112px !important;
     min-width: 104px !important;
-    max-width: 120px !important;
+    max-width: 112px !important;
+    padding: 3px !important;
   }
 
   .str-video__paginated-grid-layout__group {

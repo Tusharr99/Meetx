@@ -5,17 +5,14 @@ import {
   CallParticipantsList,
   CallStatsButton,
   CallingState,
-  CancelCallButton,
   PaginatedGridLayout,
-  ReactionsButton,
   SpeakerLayout,
-  ToggleVideoPublishingButton,
   useCall,
   useCallStateHooks,
 } from '@stream-io/video-react-sdk';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
-import { Users, LayoutList, Share2, MessageSquare, MicOff, Mic } from 'lucide-react';
+import { Users, LayoutList, Share2, MessageSquare, Mic } from 'lucide-react';
 
 import {
   DropdownMenu,
@@ -59,8 +56,7 @@ const MeetingRoom = () => {
   const { useCallCallingState, useMicrophoneState } = useCallStateHooks();
 
   const callingState = useCallCallingState();
-  const { isMute: isMicMuted, hasBrowserPermission: hasMicPermission } =
-    useMicrophoneState();
+  const { hasBrowserPermission: hasMicPermission } = useMicrophoneState();
 
   // In-call live ephemeral chat
   const { messages, unreadCount, sendMessage } = useMeetingChat(call, showChat);
@@ -72,15 +68,6 @@ const MeetingRoom = () => {
       (user.id === call.state.createdBy.id ||
         (call.state?.custom as any)?.adminId === user.id)
   );
-
-  // Enforce mic block for non-admin users (camera-only access)
-  useEffect(() => {
-    if (call && !isMeetingOwner && !isMicMuted) {
-      call.microphone.disable().catch((err) =>
-        console.error('Failed to enforce mic disable:', err)
-      );
-    }
-  }, [call, isMeetingOwner, isMicMuted]);
 
   const requestMicPermission = async () => {
     try {
@@ -152,7 +139,7 @@ const MeetingRoom = () => {
       )}
 
       {/* Main Video View Area */}
-      <div className="relative flex size-full items-center justify-center pb-32 sm:pb-24 pt-2">
+      <div className="relative flex size-full items-center justify-center pb-28 sm:pb-24 pt-2">
         <div className="flex size-full max-w-[1440px] items-center justify-center px-2 sm:px-4">
           {layoutComponent}
         </div>
@@ -191,8 +178,8 @@ const MeetingRoom = () => {
         )}
       </div>
 
-      {/* Prompt host to allow browser audio access when permission is missing */}
-      {isMeetingOwner && !hasMicPermission && (
+      {/* Prompt any user to allow browser audio access when permission is missing */}
+      {!hasMicPermission && (
         <button
           onClick={requestMicPermission}
           className="fixed bottom-28 sm:bottom-20 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-400/50 bg-amber-500/20 px-4 py-1.5 text-xs font-semibold text-amber-200 shadow-lg backdrop-blur-md transition hover:bg-amber-500/30"
@@ -202,23 +189,9 @@ const MeetingRoom = () => {
         </button>
       )}
 
-      {/* Sleek Floating Bottom Control Bar: Admin gets full controls; non-admin gets camera-only controls */}
+      {/* Sleek Floating Bottom Control Bar: All admitted users get Mic, Camera, and controls */}
       <div className="fixed bottom-3 left-1/2 z-40 flex w-[95vw] sm:w-auto max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 sm:gap-3 rounded-2xl border border-dark-3/80 bg-[#121A24]/90 px-2 sm:px-4 py-2 shadow-2xl backdrop-blur-md">
-        {isMeetingOwner ? (
-          <CallControls onLeave={() => router.push(`/`)} />
-        ) : (
-          <div className="flex items-center gap-2">
-            <div
-              title="Microphone is disabled by host"
-              className="flex size-10 cursor-not-allowed items-center justify-center rounded-full border border-red-500/40 bg-red-500/20 text-red-400"
-            >
-              <MicOff size={18} />
-            </div>
-            <ToggleVideoPublishingButton />
-            <ReactionsButton />
-            <CancelCallButton onLeave={() => router.push(`/`)} />
-          </div>
-        )}
+        <CallControls onLeave={() => router.push(`/`)} />
 
         {/* Layout Switcher */}
         <DropdownMenu>

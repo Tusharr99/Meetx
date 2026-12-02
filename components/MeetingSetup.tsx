@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useUser } from '@clerk/nextjs';
 import {
   DeviceSettings,
   VideoPreview,
   useCall,
   useCallStateHooks,
 } from '@stream-io/video-react-sdk';
+import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
 
 import Alert from './Alert';
 import { Button } from './ui/button';
@@ -17,19 +17,19 @@ const MeetingSetup = ({
 }: {
   setIsSetupComplete: (value: boolean) => void;
 }) => {
-  // https://getstream.io/video/docs/react/guides/call-and-participant-state/#call-state
-  const { useCallEndedAt, useCallStartsAt, useMicrophoneState } =
+  const { useCallEndedAt, useCallStartsAt, useMicrophoneState, useCameraState } =
     useCallStateHooks();
   const callStartsAt = useCallStartsAt();
   const callEndedAt = useCallEndedAt();
   const { hasBrowserPermission: hasMicPermission } = useMicrophoneState();
+  const { hasBrowserPermission: hasCamPermission } = useCameraState();
   const { toast } = useToast();
+
   const callTimeNotArrived =
     callStartsAt && new Date(callStartsAt) > new Date();
   const callHasEnded = !!callEndedAt;
 
   const call = useCall();
-  const { user } = useUser();
 
   if (!call) {
     throw new Error(
@@ -37,29 +37,72 @@ const MeetingSetup = ({
     );
   }
 
-  const isAdmin = Boolean(
-    user?.id &&
-      (call.state?.createdBy?.id === user.id ||
-        (call.state?.custom as any)?.adminId === user.id)
-  );
-
-  // https://getstream.io/video/docs/react/ui-cookbook/replacing-call-controls/
-  const [isMicCamToggled, setIsMicCamToggled] = useState(false);
+  // Separate camera and microphone toggles (all admitted users can control both)
+  const [isCamOn, setIsCamOn] = useState(true);
+  const [isMicOn, setIsMicOn] = useState(true);
 
   useEffect(() => {
-    if (isMicCamToggled) {
-      call.camera.disable();
+    if (isCamOn) {
+      call.camera.enable().catch(() => {});
     } else {
-      call.camera.enable();
+      call.camera.disable().catch(() => {});
     }
+  }, [isCamOn, call.camera]);
 
-    // Mic access is blocked for non-admin users; only admin can use microphone
-    if (!isAdmin || isMicCamToggled) {
-      call.microphone.disable();
+  useEffect(() => {
+    if (isMicOn) {
+      call.microphone.enable().catch(() => {});
     } else {
-      call.microphone.enable();
+      call.microphone.disable().catch(() => {});
     }
-  }, [isMicCamToggled, isAdmin, call.camera, call.microphone]);
+  }, [isMicOn, call.microphone]);
+
+  const handleToggleCam = async () => {
+    if (!isCamOn) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        stream.getTracks().forEach((t) => t.stop());
+        await call.camera.enable();
+        setIsCamOn(true);
+      } catch {
+        toast({
+          title: 'Camera Access Blocked',
+          description:
+            'Tap the Tune / Lock icon in your browser address bar → Permissions → Allow Camera.',
+          variant: 'destructive',
+        });
+      }
+    } else {
+      await call.camera.disable();
+      setIsCamOn(false);
+    }
+  };
+
+  const handleToggleMic = async () => {
+    if (!isMicOn || !hasMicPermission) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        await call.microphone.enable();
+        setIsMicOn(true);
+        toast({
+          title: 'Microphone Ready',
+          description: 'Audio access granted.',
+        });
+      } catch {
+        setIsMicOn(false);
+        toast({
+          title: 'Microphone Access Blocked',
+          description:
+            'Tap the Tune / Lock icon in your browser address bar → Permissions → Allow Microphone.',
+          variant: 'destructive',
+        });
+      }
+    } else {
+      await call.microphone.disable();
+      setIsMicOn(false);
+    }
+  };
 
   if (callTimeNotArrived)
     return (
@@ -77,74 +120,88 @@ const MeetingSetup = ({
     );
 
   return (
-    <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-4 p-4 text-white">
-      <h1 className="text-center text-xl sm:text-2xl font-bold">Meeting Setup</h1>
-      
-      {/* Video Preview with responsive bounds */}
-      <div className="w-full max-w-[92vw] sm:max-w-[480px] overflow-hidden rounded-2xl border border-dark-3 shadow-2xl bg-dark-1">
-        <VideoPreview />
-      </div>
-
-      {/* Controls & Settings */}
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 text-xs sm:text-sm">
-        <label className="flex items-center justify-center gap-2 font-medium cursor-pointer">
-          <input
-            type="checkbox"
-            checked={isMicCamToggled}
-            onChange={(e) => setIsMicCamToggled(e.target.checked)}
-            className="size-4 accent-blue-1 rounded"
-          />
-          {isAdmin ? 'Join with mic and camera off' : 'Join with camera off'}
-        </label>
-        <DeviceSettings />
-      </div>
-
-      {!isAdmin ? (
-        <p className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
-          Microphone is disabled by host (Camera-only mode)
+    <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-5 p-4 text-white">
+      <div className="text-center">
+        <h1 className="text-xl sm:text-2xl font-bold">Ready to join?</h1>
+        <p className="mt-1 text-xs sm:text-sm text-sky-1/80">
+          Set your camera and microphone before entering
         </p>
-      ) : (
-        !hasMicPermission && (
-          <Button
+      </div>
+
+      {/* Google Meet style Video Preview with overlaid circular Camera & Mic buttons */}
+      <div className="relative w-full max-w-[92vw] sm:max-w-[460px] overflow-hidden rounded-3xl border border-dark-3 bg-dark-1 shadow-2xl">
+        <VideoPreview />
+
+        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-4">
+          <button
             type="button"
-            variant="outline"
-            onClick={async () => {
-              try {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                  audio: true,
-                });
-                stream.getTracks().forEach((track) => track.stop());
-                await call.microphone.enable();
-                toast({
-                  title: 'Microphone Enabled',
-                  description: 'Audio access granted.',
-                });
-              } catch {
-                toast({
-                  title: 'Microphone Access Blocked',
-                  description:
-                    'Tap the Tune / Lock icon in your browser address bar → Permissions → Allow Microphone.',
-                  variant: 'destructive',
-                });
-              }
-            }}
-            className="border-amber-400/50 bg-amber-500/15 text-xs text-amber-200 hover:bg-amber-500/25"
+            onClick={handleToggleCam}
+            title={isCamOn ? 'Turn off camera' : 'Turn on camera'}
+            className={`flex size-12 items-center justify-center rounded-full border shadow-lg transition ${
+              isCamOn && hasCamPermission
+                ? 'border-white/25 bg-[#19232d]/90 text-white hover:bg-[#2a3644]'
+                : 'border-red-400/50 bg-red-500 text-white hover:bg-red-600'
+            }`}
           >
-            Allow Audio Access
-          </Button>
-        )
+            {isCamOn && hasCamPermission ? <Video size={20} /> : <VideoOff size={20} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleMic}
+            title={isMicOn && hasMicPermission ? 'Mute microphone' : 'Turn on microphone / Allow access'}
+            className={`flex size-12 items-center justify-center rounded-full border shadow-lg transition ${
+              isMicOn && hasMicPermission
+                ? 'border-white/25 bg-[#19232d]/90 text-white hover:bg-[#2a3644]'
+                : 'border-red-400/50 bg-red-500 text-white hover:bg-red-600'
+            }`}
+          >
+            {isMicOn && hasMicPermission ? <Mic size={20} /> : <MicOff size={20} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Permission helper if browser blocked mic or camera */}
+      {(!hasMicPermission || !hasCamPermission) && (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {!hasMicPermission && (
+            <button
+              type="button"
+              onClick={handleToggleMic}
+              className="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/25"
+            >
+              Allow Microphone Access
+            </button>
+          )}
+          {!hasCamPermission && (
+            <button
+              type="button"
+              onClick={handleToggleCam}
+              className="rounded-full border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/25"
+            >
+              Allow Camera Access
+            </button>
+          )}
+        </div>
       )}
 
-      {/* Join button */}
-      <Button
-        className="w-full max-w-[92vw] sm:max-w-xs rounded-xl bg-green-500 hover:bg-green-600 px-6 py-3 font-semibold text-white shadow-lg transition"
-        onClick={() => {
-          call.join();
-          setIsSetupComplete(true);
-        }}
-      >
-        Join Meeting
-      </Button>
+      {/* Device settings & Join button */}
+      <div className="flex flex-col items-center gap-3 w-full max-w-[92vw] sm:max-w-xs">
+        <div className="flex items-center justify-center gap-2 text-xs text-sky-1">
+          <DeviceSettings />
+          <span>Audio & Video Settings</span>
+        </div>
+
+        <Button
+          className="w-full rounded-full bg-blue-1 hover:bg-blue-600 px-8 py-6 text-base font-semibold text-white shadow-xl transition"
+          onClick={() => {
+            call.join();
+            setIsSetupComplete(true);
+          }}
+        >
+          Join Meeting
+        </Button>
+      </div>
     </div>
   );
 };
