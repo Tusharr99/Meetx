@@ -46,6 +46,13 @@ const PersonalRoom = () => {
       await newCall.getOrCreate({
         data: {
           starts_at: new Date().toISOString(),
+          custom: {
+            description: `${user?.username}'s Personal Meeting Room`,
+            adminId: user.id,
+            allowedUsers: [user.id],
+            deniedUsers: [],
+            pendingRequests: [],
+          },
         },
       });
     }
@@ -53,7 +60,11 @@ const PersonalRoom = () => {
     router.push(`/meeting/${meetingId}?personal=true`);
   };
 
-  const meetingLink = `${process.env.NEXT_PUBLIC_BASE_URL}/meeting/${meetingId}?personal=true`;
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : process.env.NEXT_PUBLIC_BASE_URL || "";
+  const meetingLink = `${origin}/meeting/${meetingId}?personal=true`;
 
   return (
     <section className="flex size-full flex-col gap-10 text-white">
@@ -73,6 +84,7 @@ const PersonalRoom = () => {
             navigator.clipboard.writeText(meetingLink);
             toast({
               title: "Link Copied",
+              description: "Personal room invitation copied to clipboard.",
             });
           }}
         >

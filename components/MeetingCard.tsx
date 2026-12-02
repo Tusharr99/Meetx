@@ -16,6 +16,7 @@ interface MeetingCardProps {
   buttonText?: string;
   handleClick: () => void;
   link: string;
+  isOwner?: boolean;
 }
 
 const MeetingCard = ({
@@ -27,6 +28,7 @@ const MeetingCard = ({
   handleClick,
   link,
   buttonText,
+  isOwner = true,
 }: MeetingCardProps) => {
   const { toast } = useToast();
 
@@ -59,30 +61,34 @@ const MeetingCard = ({
           </div>
         </div>
         {!isPreviousMeeting && (
-          <div className="flex gap-2">
-            <Button onClick={handleClick} className="rounded bg-blue-1 px-6">
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button onClick={handleClick} className="rounded bg-blue-1 flex-1 sm:flex-initial px-4 sm:px-6">
               {buttonIcon1 && (
                 <Image src={buttonIcon1} alt="feature" width={20} height={20} />
               )}
               &nbsp; {buttonText}
             </Button>
-            <Button
-              onClick={() => {
-                navigator.clipboard.writeText(link);
-                toast({
-                  title: "Link Copied",
-                });
-              }}
-              className="bg-dark-4 px-6"
-            >
-              <Image
-                src="/icons/copy.svg"
-                alt="feature"
-                width={20}
-                height={20}
-              />
-              &nbsp; Copy Link
-            </Button>
+            {/* Only the meeting owner/admin can share or copy the link */}
+            {isOwner && (
+              <Button
+                onClick={() => {
+                  navigator.clipboard.writeText(link);
+                  toast({
+                    title: "Link Copied",
+                    description: "Meeting link copied to clipboard.",
+                  });
+                }}
+                className="bg-dark-4 flex-1 sm:flex-initial px-4 sm:px-6"
+              >
+                <Image
+                  src="/icons/copy.svg"
+                  alt="feature"
+                  width={20}
+                  height={20}
+                />
+                &nbsp; Copy Link
+              </Button>
+            )}
           </div>
         )}
       </article>

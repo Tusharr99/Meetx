@@ -20,15 +20,20 @@ const StreamVideoProvider = ({ children }: { children: ReactNode }) => {
     const client = new StreamVideoClient({
       apiKey: API_KEY,
       user: {
-        id: user?.id,
-        name: user?.username || user?.id,
-        image: user?.imageUrl,
+        id: user.id,
+        name: user.username || user.id,
+        image: user.imageUrl,
       },
       tokenProvider,
     });
 
     setVideoClient(client);
-  }, [user, isLoaded]);
+
+    return () => {
+      client.disconnectUser();
+      setVideoClient(undefined);
+    };
+  }, [isLoaded, user?.id]);
 
   if (!videoClient) return <Loader />;
 

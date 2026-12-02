@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 
 import HomeCard from './HomeCard';
 import MeetingModal from './MeetingModal';
+import ShareMeetingModal from './ShareMeetingModal';
 import { Call, useStreamVideoClient } from '@stream-io/video-react-sdk';
 import { useUser } from '@clerk/nextjs';
 import Loader from './Loader';
@@ -27,6 +28,8 @@ const MeetingTypeList = () => {
   >(undefined);
   const [values, setValues] = useState(initialValues);
   const [callDetail, setCallDetail] = useState<Call>();
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+
   const client = useStreamVideoClient();
   const { user } = useUser();
   const { toast } = useToast();
@@ -41,33 +44,50 @@ const MeetingTypeList = () => {
       const id = crypto.randomUUID();
       const call = client.call('default', id);
       if (!call) throw new Error('Failed to create meeting');
+
       const startsAt =
         values.dateTime.toISOString() || new Date(Date.now()).toISOString();
       const description = values.description || 'Instant Meeting';
+
+      // Initialize meeting with admin permission & admission control list
       await call.getOrCreate({
         data: {
           starts_at: startsAt,
           custom: {
             description,
+            adminId: user.id,
+            allowedUsers: [user.id], // Admin is auto-admitted
+            deniedUsers: [],
+            pendingRequests: [],
           },
         },
       });
+
       setCallDetail(call);
-      if (!values.description) {
-        router.push(`/meeting/${call.id}`);
+
+      // If instant meeting, open the share link modal so the admin can copy & share the link before joining
+      if (meetingState === 'isInstantMeeting') {
+        setMeetingState(undefined);
+        setIsShareModalOpen(true);
       }
+
       toast({
         title: 'Meeting Created',
+        description: 'You can now copy the link and share it with others.',
       });
     } catch (error) {
       console.error(error);
-      toast({ title: 'Failed to create Meeting' });
+      toast({ title: 'Failed to create Meeting', variant: 'destructive' });
     }
   };
 
   if (!client || !user) return <Loader />;
 
-  const meetingLink = `${process.env.NEXT_PUBLIC_BASE_URL}/meeting/${callDetail?.id}`;
+  const origin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : process.env.NEXT_PUBLIC_BASE_URL || '';
+  const meetingLink = `${origin}/meeting/${callDetail?.id}`;
 
   return (
     <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
@@ -99,6 +119,20 @@ const MeetingTypeList = () => {
         handleClick={() => router.push('/recordings')}
       />
 
+      {/* Share Modal shown after creating an instant meeting */}
+      {callDetail && (
+        <ShareMeetingModal
+          isOpen={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          meetingId={callDetail.id}
+          onJoinMeeting={() => {
+            setIsShareModalOpen(false);
+            router.push(`/meeting/${callDetail.id}`);
+          }}
+        />
+      )}
+
+      {/* Schedule Meeting Modal */}
       {!callDetail ? (
         <MeetingModal
           isOpen={meetingState === 'isScheduleMeeting'}
@@ -136,11 +170,17 @@ const MeetingTypeList = () => {
       ) : (
         <MeetingModal
           isOpen={meetingState === 'isScheduleMeeting'}
-          onClose={() => setMeetingState(undefined)}
+          onClose={() => {
+            setMeetingState(undefined);
+            setCallDetail(undefined);
+          }}
           title="Meeting Created"
           handleClick={() => {
             navigator.clipboard.writeText(meetingLink);
-            toast({ title: 'Link Copied' });
+            toast({
+              title: 'Link Copied',
+              description: 'Meeting invitation link copied to clipboard.',
+            });
           }}
           image={'/icons/checked.svg'}
           buttonIcon="/icons/copy.svg"
@@ -149,6 +189,7 @@ const MeetingTypeList = () => {
         />
       )}
 
+      {/* Join Meeting Modal */}
       <MeetingModal
         isOpen={meetingState === 'isJoiningMeeting'}
         onClose={() => setMeetingState(undefined)}
@@ -164,6 +205,7 @@ const MeetingTypeList = () => {
         />
       </MeetingModal>
 
+      {/* Start Instant Meeting Modal */}
       <MeetingModal
         isOpen={meetingState === 'isInstantMeeting'}
         onClose={() => setMeetingState(undefined)}

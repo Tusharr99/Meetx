@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CallControls,
   CallParticipantsList,
@@ -7,10 +7,12 @@ import {
   CallingState,
   PaginatedGridLayout,
   SpeakerLayout,
+  useCall,
   useCallStateHooks,
 } from '@stream-io/video-react-sdk';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Users, LayoutList } from 'lucide-react';
+import { useUser } from '@clerk/nextjs';
+import { Users, LayoutList, Share2, MessageSquare } from 'lucide-react';
 
 import {
   DropdownMenu,
@@ -21,6 +23,9 @@ import {
 } from './ui/dropdown-menu';
 import Loader from './Loader';
 import EndCallButton from './EndCallButton';
+import ShareMeetingModal from './ShareMeetingModal';
+import MeetingChat from './MeetingChat';
+import { useMeetingChat } from '@/hooks/useMeetingChat';
 import { cn } from '@/lib/utils';
 
 type CallLayoutType = 'grid' | 'speaker-left' | 'speaker-right';
@@ -31,14 +36,27 @@ const MeetingRoom = () => {
   const router = useRouter();
   const [layout, setLayout] = useState<CallLayoutType>('speaker-left');
   const [showParticipants, setShowParticipants] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+
+  const { user } = useUser();
+  const call = useCall();
   const { useCallCallingState } = useCallStateHooks();
 
-  // for more detail about types of CallingState see: https://getstream.io/video/docs/react/ui-cookbook/ringing-call/#incoming-call-panel
   const callingState = useCallCallingState();
 
-  if (callingState !== CallingState.JOINED) return <Loader />;
+  // In-call live ephemeral chat
+  const { messages, unreadCount, sendMessage } = useMeetingChat(call, showChat);
 
-  const CallLayout = () => {
+  // Stable admin check using user ID
+  const isMeetingOwner = Boolean(
+    user?.id &&
+      call?.state?.createdBy &&
+      user.id === call.state.createdBy.id
+  );
+
+  // Memoize layout component to prevent any video blinking
+  const layoutComponent = useMemo(() => {
     switch (layout) {
       case 'grid':
         return <PaginatedGridLayout />;
@@ -47,39 +65,93 @@ const MeetingRoom = () => {
       default:
         return <SpeakerLayout participantsBarPosition="right" />;
     }
+  }, [layout]);
+
+  if (callingState !== CallingState.JOINED) return <Loader />;
+
+  const toggleParticipants = () => {
+    setShowParticipants((prev) => {
+      const next = !prev;
+      if (next) setShowChat(false);
+      return next;
+    });
+  };
+
+  const toggleChat = () => {
+    setShowChat((prev) => {
+      const next = !prev;
+      if (next) setShowParticipants(false);
+      return next;
+    });
   };
 
   return (
-    <section className="relative h-screen w-full overflow-hidden pt-4 text-white">
-      <div className="relative flex size-full items-center justify-center">
-        <div className=" flex size-full max-w-[1000px] items-center">
-          <CallLayout />
+    <section className="relative h-[100dvh] w-full overflow-hidden text-white">
+      {/* Admin share link dialog */}
+      {call && isMeetingOwner && (
+        <ShareMeetingModal
+          isOpen={isShareModalOpen}
+          onClose={() => setIsShareModalOpen(false)}
+          meetingId={call.id}
+        />
+      )}
+
+      {/* Main Video View Area */}
+      <div className="relative flex size-full items-center justify-center pb-20 sm:pb-24 pt-2">
+        <div className="flex size-full max-w-[1000px] items-center justify-center px-2">
+          {layoutComponent}
         </div>
+
+        {/* Participants Panel: Full-screen overlay on mobile, docked side panel on desktop */}
         <div
-          className={cn('h-[calc(100vh-86px)] hidden ml-2', {
-            'show-block': showParticipants,
-          })}
+          className={cn(
+            'hidden',
+            {
+              'max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:flex max-sm:flex-col max-sm:p-4 max-sm:bg-dark-1/95 max-sm:backdrop-blur-xl sm:h-[calc(100vh-100px)] sm:w-[350px] sm:ml-2 sm:block':
+                showParticipants,
+            }
+          )}
         >
           <CallParticipantsList onClose={() => setShowParticipants(false)} />
         </div>
+
+        {/* In-meeting Chat Panel: Full-screen overlay on mobile, docked side panel on desktop */}
+        {call && (
+          <div
+            className={cn(
+              'hidden',
+              {
+                'max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:flex max-sm:flex-col max-sm:p-2 max-sm:bg-dark-1/95 max-sm:backdrop-blur-xl sm:h-[calc(100vh-100px)] sm:w-[360px] sm:ml-2 sm:block':
+                  showChat,
+              }
+            )}
+          >
+            <MeetingChat
+              call={call}
+              onClose={() => setShowChat(false)}
+              messages={messages}
+              onSendMessage={sendMessage}
+            />
+          </div>
+        )}
       </div>
-      {/* video layout and call controls */}
-      <div className="fixed bottom-0 flex w-full items-center justify-center gap-5">
+
+      {/* Sleek Floating Bottom Control Bar: Responsive and glassmorphic for both mobile & desktop */}
+      <div className="fixed bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center justify-center gap-1.5 sm:gap-3 rounded-2xl border border-dark-3/80 bg-[#121A24]/90 px-2 sm:px-4 py-2 shadow-2xl backdrop-blur-md max-w-[96vw]">
         <CallControls onLeave={() => router.push(`/`)} />
 
+        {/* Layout Switcher */}
         <DropdownMenu>
           <div className="flex items-center">
-            <DropdownMenuTrigger className="cursor-pointer rounded-2xl bg-[#19232d] px-4 py-2 hover:bg-[#4c535b]  ">
-              <LayoutList size={20} className="text-white" />
+            <DropdownMenuTrigger className="cursor-pointer rounded-xl sm:rounded-2xl bg-[#19232d] p-2 sm:px-4 sm:py-2 hover:bg-[#4c535b] transition">
+              <LayoutList size={18} className="text-white sm:size-5" />
             </DropdownMenuTrigger>
           </div>
           <DropdownMenuContent className="border-dark-1 bg-dark-1 text-white">
             {['Grid', 'Speaker-Left', 'Speaker-Right'].map((item, index) => (
               <div key={index}>
                 <DropdownMenuItem
-                  onClick={() =>
-                    setLayout(item.toLowerCase() as CallLayoutType)
-                  }
+                  onClick={() => setLayout(item.toLowerCase() as CallLayoutType)}
                 >
                   {item}
                 </DropdownMenuItem>
@@ -88,16 +160,56 @@ const MeetingRoom = () => {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <CallStatsButton />
-        <button onClick={() => setShowParticipants((prev) => !prev)}>
-          <div className=" cursor-pointer rounded-2xl bg-[#19232d] px-4 py-2 hover:bg-[#4c535b]  ">
-            <Users size={20} className="text-white" />
-          </div>
+
+        {/* Stats button: Hidden on small screens to save valuable space */}
+        <div className="hidden sm:block">
+          <CallStatsButton />
+        </div>
+
+        {/* Participants Toggle Button */}
+        <button
+          onClick={toggleParticipants}
+          title="Participants"
+          className="cursor-pointer rounded-xl sm:rounded-2xl bg-[#19232d] p-2 sm:px-4 sm:py-2 hover:bg-[#4c535b] transition"
+        >
+          <Users size={18} className={showParticipants ? 'text-blue-1' : 'text-white sm:size-5'} />
         </button>
+
+        {/* Live Chat Toggle Button with Unread Badge */}
+        <button
+          onClick={toggleChat}
+          title="In-call Chat"
+          className="relative flex cursor-pointer items-center gap-1.5 rounded-xl sm:rounded-2xl bg-[#19232d] p-2 sm:px-4 sm:py-2 text-white transition hover:bg-[#4c535b]"
+        >
+          <MessageSquare size={18} className={showChat ? 'text-blue-1' : 'text-white sm:size-5'} />
+          <span className="hidden text-xs font-semibold md:inline">
+            Chat
+          </span>
+          {unreadCount > 0 && !showChat && (
+            <span className="absolute -top-1 -right-1 flex size-4 sm:size-5 items-center justify-center rounded-full bg-blue-1 text-[10px] sm:text-[11px] font-bold text-white shadow-md animate-pulse">
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          )}
+        </button>
+
+        {/* Share Link button: Admin only */}
+        {isMeetingOwner && (
+          <button
+            onClick={() => setIsShareModalOpen(true)}
+            title="Share Meeting Link (Admin Only)"
+            className="flex cursor-pointer items-center gap-1.5 rounded-xl sm:rounded-2xl bg-[#19232d] p-2 sm:px-4 sm:py-2 text-white transition hover:bg-[#4c535b]"
+          >
+            <Share2 size={18} className="text-white sm:size-5" />
+            <span className="hidden text-xs font-semibold md:inline">
+              Share
+            </span>
+          </button>
+        )}
+
         {!isPersonalRoom && <EndCallButton />}
       </div>
     </section>
   );
 };
 
-export default MeetingRoom;
+export default React.memo(MeetingRoom);

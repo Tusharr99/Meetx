@@ -60,29 +60,37 @@ const MeetingSetup = ({
     );
 
   return (
-    <div className="flex h-screen w-full flex-col items-center justify-center gap-3 text-white">
-      <h1 className="text-center text-2xl font-bold">Setup</h1>
-      <VideoPreview />
-      <div className="flex h-16 items-center justify-center gap-3">
-        <label className="flex items-center justify-center gap-2 font-medium">
+    <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center gap-4 p-4 text-white">
+      <h1 className="text-center text-xl sm:text-2xl font-bold">Meeting Setup</h1>
+      
+      {/* Video Preview with responsive bounds */}
+      <div className="w-full max-w-[92vw] sm:max-w-[480px] overflow-hidden rounded-2xl border border-dark-3 shadow-2xl bg-dark-1">
+        <VideoPreview />
+      </div>
+
+      {/* Controls & Settings */}
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 text-xs sm:text-sm">
+        <label className="flex items-center justify-center gap-2 font-medium cursor-pointer">
           <input
             type="checkbox"
             checked={isMicCamToggled}
             onChange={(e) => setIsMicCamToggled(e.target.checked)}
+            className="size-4 accent-blue-1 rounded"
           />
           Join with mic and camera off
         </label>
         <DeviceSettings />
       </div>
+
+      {/* Join button */}
       <Button
-        className="rounded-md bg-green-500 px-4 py-2.5"
+        className="w-full max-w-[92vw] sm:max-w-xs rounded-xl bg-green-500 hover:bg-green-600 px-6 py-3 font-semibold text-white shadow-lg transition"
         onClick={() => {
           call.join();
-
           setIsSetupComplete(true);
         }}
       >
-        Join meeting
+        Join Meeting
       </Button>
     </div>
   );

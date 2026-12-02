@@ -1,7 +1,6 @@
 'use client';
 
 import { useCall, useCallStateHooks } from '@stream-io/video-react-sdk';
-
 import { Button } from './ui/button';
 import { useRouter } from 'next/navigation';
 
@@ -14,7 +13,6 @@ const EndCallButton = () => {
       'useStreamCall must be used within a StreamCall component.',
     );
 
-  // https://getstream.io/video/docs/react/guides/call-and-participant-state/#participant-state-3
   const { useLocalParticipant } = useCallStateHooks();
   const localParticipant = useLocalParticipant();
 
@@ -31,8 +29,12 @@ const EndCallButton = () => {
   };
 
   return (
-    <Button onClick={endCall} className="bg-red-500">
-      End call for everyone
+    <Button
+      onClick={endCall}
+      className="bg-red-500 hover:bg-red-600 text-xs sm:text-sm font-semibold px-2.5 sm:px-4 py-1.5 sm:py-2 whitespace-nowrap rounded-xl sm:rounded-2xl transition"
+    >
+      <span className="sm:hidden">End Call</span>
+      <span className="hidden sm:inline">End call for everyone</span>
     </Button>
   );
 };
